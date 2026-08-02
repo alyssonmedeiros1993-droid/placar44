@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Debate Político - Placar ao Vivo</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      background: #000;
+      font-family: Arial, sans-serif;
+      overflow: hidden;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .live-container {
+      position: relative;
+      width: min(100vw, 56.25vh);
+      height: min(177.7778vw, 100vh);
+      aspect-ratio: 9 / 16;
+      background-image: url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAQFBQkGCQkJCQkKCAkICgsLCgoLCwwKCwoLCgwMDAwNDQwMDAwMDw4PDAwNDw8PDw8PDw8PDw8PDw8PDw8PDw8BNB0NDA0MGA0NGCAYGBggICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIP/AABEIAfACIAMBIgACEQEDEQH/xAGiAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgsQAAIBAwMCBAMFBQQEAAABAXEBAAABAxEAECEEMUEFBRJRYXETIgZGgZEhsRHBFVLR8AGFMnKCwtLhcQIWGNRulJRUpLTExNVV1OUgXZZXmJ2hpKcnZ2fj5KjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6RAAIBAwIEBAMCAwAAAAAAAAEAAhEDBCESMUEFUWEicYEyBhCSoSNTscHR8P/aAAw0BAAA3AAX+PzJpSffp1/mTRX4a/OaO/wC7/M3L8t/y3p2n0/O385+n0aev0818v1a0at8p+bfm15P0atO3kS5+X/H1a7mS50+f6/n6d+m04+Wf8/v02u0+jHj5f9frtO21t14f/2Q==");
+      background-size: cover;
+      background-position: center;
+      box-shadow: 0 0 30px rgba(0, 0, 0, 0.8);
+      overflow: hidden;
+    }
+
+    .video-bg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 1;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        to bottom,
+        rgba(0,0,0,0.3) 0%,
+        rgba(0,0,0,0.1) 40%,
+        rgba(0,0,0,0.2) 70%,
+        rgba(0,0,0,0.8) 100%
+      );
+      z-index: 2;
+    }
+
+    #gift-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .live-badge {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      z-index: 5;
+      background: rgba(234, 44, 89, 0.9);
+      color: #fff;
+      font-weight: bold;
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 4px;
+      letter-spacing: 1px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .live-badge::before {
+      content: '';
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      background: #fff;
+      border-radius: 50%;
+      animation: blink 1s infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    .status-badge {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      z-index: 5;
+      background: rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(8px);
+      color: rgba(255, 255, 255, 0.9);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.3s ease;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #eab308;
+      box-shadow: 0 0 8px #eab308;
+      transition: all 0.3s ease;
+    }
+
+    .status-badge.online .status-dot {
+      background: #22c55e;
+      box-shadow: 0 0 8px #22c55e;
+    }
+
+    .status-badge.offline .status-dot {
+      background: #ef4444;
+      box-shadow: 0 0 8px #ef4444;
+    }
+
+    .scoreboard-container {
+      position: absolute;
+      top: 52px;
+      left: 12px;
+      right: 12px;
+      z-index: 5;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .scoreboard {
+      display: flex;
+      align-items: stretch;
+      background: rgba(18, 18, 18, 0.65);
+      backdrop-filter: blur(12px);
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 10px 14px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+    }
+
+    .candidate {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .candidate.right {
+      flex-direction: row-reverse;
+      text-align: right;
+    }
+
+    .avatar-wrapper {
+      position: relative;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      padding: 2px;
+      flex-shrink: 0;
+    }
+
+    .candidate.left .avatar-wrapper {
+      background: linear-gradient(135deg, #e53e3e, #9b2c2c);
+    }
+
+    .candidate.right .avatar-wrapper {
+      background: linear-gradient(135deg, #3182ce, #2b6cb0);
+    }
+
+    .candidate-img {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      object-fit: cover;
+      background: #333;
+    }
+
+    .candidate-info {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .candidate-name {
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+    }
+
+    .candidate-score {
+      color: #fff;
+      font-size: 20px;
+      font-weight: 900;
+      font-family: 'Impact', sans-serif, Arial;
+      letter-spacing: 1px;
+      transition: transform 0.1s ease;
+    }
+
+    .candidate-score.bump {
+      transform: scale(1.25);
+    }
+
+    .versus {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 8px;
+      font-weight: 900;
+      font-style: italic;
+      color: rgba(255, 255, 255, 0.3);
+      font-size: 14px;
+    }
+
+    .progress-bar-container {
+      width: 100%;
+      height: 8px;
+      background: rgba(0, 0, 0, 0.6);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: inset 0 1px 3px rgba(0,0,0,0.5);
+    }
+
+    .progress-fill-left {
+      height: 100%;
+      background: linear-gradient(90deg, #e53e3e, #fc8181);
+      width: 50%;
+      transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .progress-fill-right {
+      height: 100%;
+      background: linear-gradient(90deg, #63b3ed, #3182ce);
+      width: 50%;
+      transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .action-panel {
+      position: absolute;
+      bottom: 20px;
+      left: 12px;
+      right: 12px;
+      z-index: 5;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: rgba(18, 18, 18, 0.75);
+      backdrop-filter: blur(12px);
+      border-radius: 16px;
+      padding: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .panel-title {
+      color: rgba(255, 255, 255, 0.7);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      text-align: center;
+      font-weight: bold;
+    }
+
+    .buttons-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .btn-gift {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 10px;
+      padding: 8px 10px;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+
+    .btn-gift:hover {
+      background: rgba(255, 255, 255, 0.15);
+    }
+
+    .btn-gift:active {
+      transform: scale(0.96);
+    }
+
+    .btn-gift.lula-btn:active {
+      background: rgba(229, 62, 62, 0.3);
+      border-color: #e53e3e;
+    }
+
+    .btn-gift.flavio-btn:active {
+      background: rgba(49, 130, 206, 0.3);
+      border-color: #3182ce;
+    }
+
+    .gift-icon {
+      font-size: 20px;
+      line-height: 1;
+    }
+
+    .gift-info {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      overflow: hidden;
+    }
+
+    .gift-name {
+      font-size: 11px;
+      font-weight: bold;
+      white-space: nowrap;
+    }
+
+    .gift-val {
+      font-size: 10px;
+      color: #f6e05e;
+      font-weight: 600;
+    }
+
+    .admin-controls {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 2px;
+    }
+
+    .btn-reset {
+      background: rgba(239, 68, 68, 0.2);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+      font-size: 10px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-reset:hover {
+      background: rgba(239, 68, 68, 0.4);
+      color: #fff;
+    }
+
+    @media (max-width: 480px) {
+      .live-container {
+        width: 100vw;
+        height: 100vh;
+        border-radius: 0;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+  <div class="live-container">
+    <video class="video-bg" autoplay loop muted playsinline>
+      <source src="https://assets.mixkit.co/videos/preview/mixkit-news-studio-with-a-big-screen-41561-large.mp4" type="video/mp4">
+    </video>
+
+    <div class="overlay"></div>
+
+    <canvas id="gift-canvas"></canvas>
+
+    <div class="live-badge">AO VIVO</div>
+
+    <div id="status-badge" class="status-badge">
+      <span class="status-dot"></span>
+      <span id="status-text">Conectando...</span>
+    </div>
+
+    <div class="scoreboard-container">
+      <div class="scoreboard">
+        <div class="candidate left">
+          <div class="avatar-wrapper">
+            <img class="candidate-img" src="https://upload.wikimedia.org/wikipedia/commons/thumb/9/9f/Lula_-_foto_oficial_05_maio_2023_%28cropped%29.jpg/220px-Lula_-_foto_oficial_05_maio_2023_%28cropped%29.jpg" alt="Lula">
+          </div>
+          <div class="candidate-info">
+            <span class="candidate-name">Lula</span>
+            <span id="score-lula" class="candidate-score">0</span>
+          </div>
+        </div>
+
+        <div class="versus">VS</div>
+
+        <div class="candidate right">
+          <div class="avatar-wrapper">
+            <img class="candidate-img" src="https://upload.wikimedia.org/wikipedia/commons/thumb/b/b3/Fl%C3%A1vio_Bolsonaro_%28cropped%29.jpg/220px-Fl%C3%A1vio_Bolsonaro_%28cropped%29.jpg" alt="Flávio">
+          </div>
+          <div class="candidate-info">
+            <span class="candidate-name">Flávio</span>
+            <span id="score-flavio" class="candidate-score">0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="progress-bar-container">
+        <div id="progress-lula" class="progress-fill-left"></div>
+        <div id="progress-flavio" class="progress-fill-right"></div>
+      </div>
+    </div>
+
+    <div class="action-panel" id="action-panel">
+      <div class="panel-title">Simular Presentes do TikTok</div>
+      
+      <div class="buttons-grid">
+        <button class="btn-gift lula-btn" id="btn-rosa-vermelha">
+          <span class="gift-icon">🌹</span>
+          <div class="gift-info">
+            <span class="gift-name">Rosa Vermelha</span>
+            <span class="gift-val">+1 Ponto Lula</span>
+          </div>
+        </button>
+
+        <button class="btn-gift flavio-btn" id="btn-rosa-branca">
+          <span class="gift-icon">⚪</span>
+          <div class="gift-info">
+            <span class="gift-name">Rosa Branca</span>
+            <span class="gift-val">+1 Ponto Flávio</span>
+          </div>
+        </button>
+
+        <button class="btn-gift lula-btn" id="btn-galaxia">
+          <span class="gift-icon">🌌</span>
+          <div class="gift-info">
+            <span class="gift-name">Galáxia</span>
+            <span class="gift-val">+1.000 Pts Lula</span>
+          </div>
+        </button>
+
+        <button class="btn-gift flavio-btn" id="btn-pianista">
+          <span class="gift-icon">🎹</span>
+          <div class="gift-info">
+            <span class="gift-name">Pianista</span>
+            <span class="gift-val">+1.000 Pts Flávio</span>
+          </div>
+        </button>
+      </div>
+
+      <div class="admin-controls">
+        <button class="btn-reset" id="btn-zerar">Zerar Placar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://xphagidndksvpxydrmfy.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhwaGFnaWRuZGtzdnB4eWRybWZ5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDEyMzgwODUsImV4cCI6MjA1Njzg0MDg1fQ.xV5K_-a42d96PjHj8IuC2D2L31M42nEaF8R7D10z_y0';
+
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const canvas = document.getElementById('gift-canvas');
+    const ctx = canvas.getContext('2d');
+
+    let placarAtual = { score_lula: 0, score_flavio: 0 };
+    let somAtivo = false;
+    let audioCtx = null;
+    let realtimeChannel = null;
+    let tentativaReconexao = 0;
+    let timerReconexao = null;
+    let realtimeConectado = false;
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const modoExibicao = urlParams.get('mode') === 'obs' || urlParams.get('mode') === 'display';
+
+    if (modoExibicao) {
+      const panel = document.getElementById('action-panel');
+      if (panel) panel.style.display = 'none';
+    }
+
+    function resizeCanvas() {
+      const container = document.querySelector('.live-container');
+      canvas.width = container.clientWidth;
+      canvas.height = container.clientHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      somAtivo = true;
+    }
+
+    function tocarSom(frequencia, duracao, tipo = 'sine') {
+      if (!somAtivo || !audioCtx) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = tipo;
+        osc.frequency.setValueAtTime(frequencia, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duracao);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duracao);
+      } catch (e) {}
+    }
+
+    const particulas = [];
+
+    class Particula {
+      constructor(x, y, emoji) {
+        this.x = x;
+        this.y = y;
+        this.emoji = emoji;
+        this.vx = (Math.random() - 0.5) * 4;
+        this.vy = -Math.random() * 5 - 2;
+        this.alpha = 1;
+        this.size = Math.random() * 16 + 20;
+        this.rotacao = Math.random() * Math.PI * 2;
+        this.vRot = (Math.random() - 0.5) * 0.1;
+      }
+
+      update() {
+        this.x += this.vx;
+        this.y += this.vy;
+        this.alpha -= 0.015;
+        this.rotacao += this.vRot;
+      }
+
+      draw() {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, this.alpha);
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.rotacao);
+        ctx.font = `${this.size}px Arial`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(this.emoji, 0, 0);
+        ctx.restore();
+      }
+    }
+
+    function criarEfeito(emoji, quantidade = 15) {
+      const container = document.querySelector('.live-container');
+      const startX = emoji === '🌹' || emoji === '🌌' ? container.clientWidth * 0.25 : container.clientWidth * 0.75;
+      const startY = container.clientHeight * 0.4;
+
+      for (let i = 0; i < quantidade; i++) {
+        particulas.push(new Particula(startX, startY, emoji));
+      }
+    }
+
+    function loopAnimacao() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (let i = particulas.length - 1; i >= 0; i--) {
+        const p = particulas[i];
+        p.update();
+        p.draw();
+        if (p.alpha <= 0) {
+          particulas.splice(i, 1);
+        }
+      }
+      requestAnimationFrame(loopAnimacao);
+    }
+    loopAnimacao();
+
+    function animarScore(elementId) {
+      const el = document.getElementById(elementId);
+      if (!el) return;
+      el.classList.add('bump');
+      setTimeout(() => el.classList.remove('bump'), 150);
+    }
+
+    function atualizarInterface(scoreLula, scoreFlavio) {
+      const elLula = document.getElementById('score-lula');
+      const elFlavio = document.getElementById('score-flavio');
+
+      if (parseInt(elLula.textContent.replace(/\./g, '')) !== scoreLula) {
+        animarScore('score-lula');
+      }
+      if (parseInt(elFlavio.textContent.replace(/\./g, '')) !== scoreFlavio) {
+        animarScore('score-flavio');
+      }
+
+      elLula.textContent = scoreLula.toLocaleString('pt-BR');
+      elFlavio.textContent = scoreFlavio.toLocaleString('pt-BR');
+
+      const total = scoreLula + scoreFlavio;
+      let pctLula = 50;
+      let pctFlavio = 50;
+
+      if (total > 0) {
+        pctLula = (scoreLula / total) * 100;
+        pctFlavio = (scoreFlavio / total) * 100;
+      }
+
+      document.getElementById('progress-lula').style.width = `${pctLula}%`;
+      document.getElementById('progress-flavio').style.width = `${pctFlavio}%`;
+
+      placarAtual = { score_lula: scoreLula, score_flavio: scoreFlavio };
+    }
+
+    function definirStatus(mensagem, estado = 'warning') {
+      const badge = document.getElementById('status-badge');
+      const text = document.getElementById('status-text');
+
+      badge.className = 'status-badge ' + estado;
+      text.textContent = mensagem;
+    }
+
+    async function buscarEstado(silencioso = false) {
+      if (!silencioso) definirStatus('Atualizando...', 'warning');
+
+      try {
+        const { data, error } = await supabaseClient
+          .from('placar')
+          .select('score_lula, score_flavio')
+          .eq('id', 1)
+          .single();
+
+        if (error) throw error;
+
+        if (data) {
+          atualizarInterface(data.score_lula || 0, data.score_flavio || 0);
+          definirStatus('Ao Vivo', 'online');
+        }
+      } catch (err) {
+        console.error('Erro ao buscar estado:', err);
+        definirStatus('Erro de Conexão', 'offline');
+      }
+    }
+
+    async function adicionarVotos(candidato, qtd) {
+      initAudio();
+
+      if (candidato === 'lula') {
+        if (qtd >= 1000) {
+          tocarSom(880, 0.4, 'square');
+          criarEfeito('🌌', 30);
+        } else {
+          tocarSom(523.25, 0.15);
+          criarEfeito('🌹', 10);
+        }
+      } else {
+        if (qtd >= 1000) {
+          tocarSom(659.25, 0.4, 'square');
+          criarEfeito('🎹', 30);
+        } else {
+          tocarSom(440, 0.15);
+          criarEfeito('⚪', 10);
+        }
+      }
+
+      const campo = candidato === 'lula' ? 'score_lula' : 'score_flavio';
+      const novoValorLocal = (placarAtual[campo] || 0) + qtd;
+
+      if (candidato === 'lula') {
+        atualizarInterface(novoValorLocal, placarAtual.score_flavio);
+      } else {
+        atualizarInterface(placarAtual.score_lula, novoValorLocal);
+      }
+
+      try {
+        const { error: rpcError } = await supabaseClient.rpc('incrementar_placar', {
+          cand: candidato,
+          qtd: qtd
+        });
+
+        if (rpcError) {
+          const payloadUpdate = { updated_at: new Date().toISOString() };
+          payloadUpdate[campo] = novoValorLocal;
+
+          const { error: updateError } = await supabaseClient
+            .from('placar')
+            .update(payloadUpdate)
+            .eq('id', 1);
+
+          if (updateError) throw updateError;
+        }
+      } catch (err) {
+        console.error('Erro ao registrar voto:', err);
+        buscarEstado(true);
+      }
+    }
+
+    async function zerarPlacar() {
+      if (!confirm('Deseja realmente zerar o placar?')) return;
+
+      try {
+        const { error } = await supabaseClient
+          .from('placar')
+          .update({
+            score_lula: 0,
+            score_flavio: 0,
+            updated_at: new Date().toISOString()
+          })
+          .eq('id', 1);
+
+        if (error) throw error;
+        atualizarInterface(0, 0);
+      } catch (err) {
+        console.error('Erro ao zerar placar:', err);
+        alert('Erro ao zerar o placar.');
+      }
+    }
+
+    function agendarReconexao() {
+      if (timerReconexao) clearTimeout(timerReconexao);
+      const delay = Math.min(1000 * Math.pow(2, tentativaReconexao), 30000);
+      tentativaReconexao++;
+
+      timerReconexao = setTimeout(() => {
+        conectarRealtime();
+      }, delay);
+    }
+
+    function conectarRealtime() {
+      if (realtimeChannel) {
+        supabaseClient.removeChannel(realtimeChannel);
+      }
+
+      realtimeChannel = supabaseClient
+        .channel('public:placar:id=eq.1')
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'placar',
+            filter: 'id=eq.1'
+          },
+          (payload) => {
+            if (payload.new) {
+              atualizarInterface(
+                payload.new.score_lula || 0,
+                payload.new.score_flavio || 0
+              );
+              definirStatus('Ao Vivo', 'online');
+            }
+          }
+        )
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') {
+            realtimeConectado = true;
+            tentativaReconexao = 0;
+            definirStatus('Ao Vivo', 'online');
+            buscarEstado(true);
+          } else if (status === 'CLOSED' || status === 'CHANNEL_ERROR') {
+            realtimeConectado = false;
+            definirStatus('Reconectando...');
+            agendarReconexao();
+          }
+        });
+    }
+
+    if (!modoExibicao) {
+      document.getElementById('btn-rosa-vermelha').addEventListener('click', () => adicionarVotos('lula', 1));
+      document.getElementById('btn-rosa-branca').addEventListener('click', () => adicionarVotos('flavio', 1));
+      document.getElementById('btn-galaxia').addEventListener('click', () => adicionarVotos('lula', 1000));
+      document.getElementById('btn-pianista').addEventListener('click', () => adicionarVotos('flavio', 1000));
+      document.getElementById('btn-zerar').addEventListener('click', zerarPlacar);
+    }
+
+    window.addEventListener('online', () => {
+      tentativaReconexao = 0;
+      conectarRealtime();
+      buscarEstado(true);
+    });
+
+    window.addEventListener('offline', () => {
+      realtimeConectado = false;
+      definirStatus('Sem conexão. Reconectando...', 'offline');
+    });
+
+    window.addEventListener('focus', () => buscarEstado(true));
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        buscarEstado(true);
+        if (!realtimeConectado) conectarRealtime();
+      }
+    });
+
+    document.addEventListener('click', () => {
+      if (!audioCtx) initAudio();
+    }, { once: true });
+
+    buscarEstado();
+    conectarRealtime();
+  </script>
+</body>
+</html>
